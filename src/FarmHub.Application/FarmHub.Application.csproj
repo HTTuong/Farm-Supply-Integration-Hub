@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\FarmHub.Domain\FarmHub.Domain.csproj" />
+  </ItemGroup>
+</Project>
