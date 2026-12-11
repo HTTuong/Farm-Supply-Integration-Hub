@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "m*-*"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  dotnet:
+    name: Build, format and test (.NET)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore FarmHub.slnx
+
+      - name: Build (warnings are errors, analyzers on)
+        run: dotnet build FarmHub.slnx --no-restore --configuration Release
+
+      - name: Format check
+        run: dotnet format FarmHub.slnx --verify-no-changes --no-restore
+
+      # Exit code 8 means "zero tests ran". It is ignored only while some test projects are still empty (M0).
+      - name: Test
+        run: >
+          dotnet test --solution FarmHub.slnx --no-build --configuration Release
+          --report-trx --results-directory TestResults
+          --coverlet --coverlet-output-format cobertura
+          --ignore-exit-code 8
+
+      - name: Upload test results and coverage
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: |
+            TestResults/**
+            tests/**/TestResults/**
+          if-no-files-found: warn
